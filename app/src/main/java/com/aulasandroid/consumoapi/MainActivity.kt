@@ -72,6 +72,10 @@ fun CepScreen(modifier: Modifier = Modifier) {
         mutableStateOf(listOf<Endereco>())
     }
 
+    var endereco by remember {
+        mutableStateOf(Endereco())
+    }
+
     Column(
         modifier = modifier.fillMaxWidth()
     ) {
@@ -106,11 +110,65 @@ fun CepScreen(modifier: Modifier = Modifier) {
 // Pesquisa por CEP
                 OutlinedTextField(
                     value = cepState,
-                    onValueChange = { cepState = it },
+                    onValueChange = {
+                        cepState = it
+
+                        if (cepState.length == 8){
+                            val call = RetrofitFactory().getEnderecoService().getEnderecoByCep(
+                                cep = cepState
+                            )
+
+                            call.enqueue(object: Callback<Endereco> {
+                                override fun onResponse(
+                                    call: Call<Endereco>,
+                                    response: Response<Endereco>
+                                ) {
+                                    if(response.isSuccessful){
+                                        response.body()?.let {
+                                            listaEnderecos = listOf(it)
+                                        }
+                                        ufState = listaEnderecos[0].uf
+                                        cidadeState = listaEnderecos[0].cidade
+                                        ruaState = listaEnderecos[0].rua
+                                    }else{
+                                        Log.i("TESTE", "Erro na API: ${response.code()}")
+                                    }
+                                }
+
+                                override fun onFailure(
+                                    call: Call<Endereco>,
+                                    t: Throwable
+                                ) {
+                                    Log.i("TESTE", "Falha na rede: ${t.message}")
+                                }
+                            })
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(text = "Qual CEP está buscando?") },
                     trailingIcon = {
-                        IconButton( onClick = { /* TODO */ } ) {
+                        IconButton( onClick = {
+                            val call = RetrofitFactory().getEnderecoService().getEnderecoByCep(
+                                cep = cepState
+                            )
+
+                            call.enqueue(object: Callback<Endereco>{
+                                override fun onResponse(
+                                    call: Call<Endereco>,
+                                    response: Response<Endereco>
+                                ) {
+//                                Log.i("TESTE", "${response.body()}")
+                                    listaEnderecos = listOf(response.body()!!)
+                                }
+
+                                override fun onFailure(
+                                    call: Call<Endereco>,
+                                    t: Throwable
+                                ) {
+                                    Log.i("TESTE", "${t.message}")
+                                }
+                            })
+                         }) {
                             Icon(
                                 imageVector = Icons.Default.Search,
                                 contentDescription = ""
@@ -177,10 +235,10 @@ fun CepScreen(modifier: Modifier = Modifier) {
                             }
 
                             override fun onFailure(
-                                call: Call<List<Endereco>?>?,
-                                t: Throwable?
+                                call: Call<List<Endereco>>,
+                                t: Throwable
                             ) {
-                                Log.i("TESTE", "${t}")
+                                Log.i("TESTE", "${t.message}")
                             }
                         })
                     } ) {
